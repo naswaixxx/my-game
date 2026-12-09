@@ -13,6 +13,7 @@ import {
   parseSave,
   submitWord,
 } from "./gameLogic.ts";
+import { MIN_POOL_SIZE, buildPool } from "./partner/pool.ts";
 import type { GameState } from "./types.ts";
 import { WORDS } from "./words.ts";
 
@@ -428,5 +429,39 @@ describe("допустимые слова", () => {
       expect(isPlayableWord(word), word).toBe(false);
     }
     expect(isPlayableWord("кто-нибудь")).toBe(true);
+  });
+});
+
+describe("маленький набор слов от партнёра", () => {
+  const partner = ["кошка", "корабль", "кит"];
+
+  test("набор дополняется встроенными словами без повторов", () => {
+    const pool = buildPool(partner);
+    expect(pool).toHaveLength(MIN_POOL_SIZE);
+    expect(pool.slice(0, partner.length)).toEqual(partner);
+    expect(new Set(pool).size).toBe(pool.length);
+  });
+
+  test("большой набор остаётся как есть", () => {
+    const big = WORDS.slice(0, MIN_POOL_SIZE + 3);
+    expect(buildPool(big)).toBe(big);
+  });
+
+  test("с тремя словами очередь переполняется и игру можно проиграть", () => {
+    const pool = buildPool(partner);
+    let state = createGame(0, pool, 1);
+    for (let i = 0; i < 200 && state.status === "playing"; i++) {
+      state = advance(state, 1, 100, pool);
+    }
+    expect(state.status).toBe("over");
+  });
+
+  test("без дополнения тех же трёх слов игру проиграть нельзя", () => {
+    let state = createGame(0, partner, 1);
+    for (let i = 0; i < 200 && state.status === "playing"; i++) {
+      state = advance(state, 1, 100, partner);
+    }
+    expect(state.status).toBe("playing");
+    expect(state.items.length).toBeLessThanOrEqual(partner.length);
   });
 });

@@ -1,7 +1,8 @@
 import { createContext, use, useMemo } from "react";
 import type { ReactNode } from "react";
-import { useSettings } from "../settings/SettingsContext.tsx";
+import { useSource } from "../navigation/useSource.ts";
 import { WORDS } from "../words.ts";
+import { buildPool } from "./pool.ts";
 import { useWordPack } from "./useWordPack.ts";
 import type { Load } from "./useWordPack.ts";
 
@@ -13,9 +14,9 @@ interface WordsValue {
 const WordsContext = createContext<WordsValue | null>(null);
 
 export function WordsProvider({ children }: { children: ReactNode }) {
-  const { settings } = useSettings();
-  const { load, retry } = useWordPack(settings.source);
-  const value = useMemo(() => ({ load, retry }), [load, retry]);
+  const { source } = useSource();
+  const { state, retry } = useWordPack(source);
+  const value = useMemo(() => ({ load: state, retry }), [state, retry]);
   return <WordsContext value={value}>{children}</WordsContext>;
 }
 
@@ -27,5 +28,11 @@ export function useWords(): WordsValue {
 
 export function usePool(): readonly string[] {
   const { load } = useWords();
-  return load.status === "ready" && load.words.length > 0 ? load.words : WORDS;
+  return useMemo(
+    () =>
+      load.status === "ready" && load.data.length > 0
+        ? buildPool(load.data)
+        : WORDS,
+    [load]
+  );
 }

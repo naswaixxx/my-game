@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { buildUrl, loadWords } from "./api.ts";
+import { buildInfoUrl, buildUrl, loadWordInfo, loadWords } from "./api.ts";
 
 const signal = new AbortController().signal;
 
@@ -37,12 +37,35 @@ describe("запрос к партнёру", () => {
     expect(url.searchParams.get("origin")).toBe("*");
   });
 
-  test("запрос уходит по заданному адресу вместе с signal для отмены", async () => {
+  test("запрос уходит по заданному адресу", async () => {
     const fetchMock = stubFetch(async () => reply([]));
     await loadWords("п", signal, "https://example.test");
     const call = fetchMock.mock.calls[0];
     expect(String(call?.[0])).toBe(buildUrl("https://example.test", "п"));
-    expect(call?.[1]).toEqual({ signal });
+  });
+
+  test("отмена снаружи прерывает запрос к партнёру", async () => {
+    const controller = new AbortController();
+    const fetchMock = stubFetch(
+      () =>
+        new Promise<Response>((_, reject) => {
+          fetchMock.mock.calls[0]?.[1]?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError"))
+          );
+        })
+    );
+    const pending = loadWords("к", controller.signal, "");
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  test("адрес описания слова строится из настройки окружения и слова", () => {
+    const url = new URL(buildInfoUrl("https://example.test", "кошка"));
+    expect(url.pathname).toBe("/w/api.php");
+    expect(url.searchParams.get("prop")).toBe("extracts");
+    expect(url.searchParams.get("titles")).toBe("кошка");
+    expect(url.searchParams.get("origin")).toBe("*");
   });
 });
 
@@ -134,5 +157,75 @@ describe("ошибки загрузки", () => {
     await expect(loadWords("к", controller.signal, "")).rejects.toMatchObject({
       name: "AbortError",
     });
+  });
+});
+
+const infoReply = (page: Record<string, unknown>): Response =>
+  new Response(
+    JSON.stringify({ batchcomplete: true, query: { pages: [page] } })
+  );
+
+describe("описание слова", () => {
+  test("статья превращается в заголовок и краткий текст", async () => {
+    stubFetch(async () =>
+      infoReply({ ns: 0, title: "Кошка", extract: "  Домашнее животное.\n" })
+    );
+    expect(await loadWordInfo("кошка", signal, "")).toEqual({
+      title: "Кошка",
+      extract: "Домашнее животное.",
+    });
+  });
+
+  test("статья без текста даёт пустое описание", async () => {
+    stubFetch(async () => infoReply({ ns: 0, title: "Кошка" }));
+    expect(await loadWordInfo("кошка", signal, "")).toEqual({
+      title: "Кошка",
+      extract: "",
+    });
+  });
+
+  test("слова нет у партнёра — это null, а не ошибка", async () => {
+    stubFetch(async () => infoReply({ ns: 0, title: "Абвгд", missing: true }));
+    expect(await loadWordInfo("абвгд", signal, "")).toBeNull();
+  });
+
+  test("ошибка сервера и неожиданные данные — ошибки", async () => {
+    stubFetch(async () => new Response("", { status: 503 }));
+    await expect(loadWordInfo("кошка", signal, "")).rejects.toThrow("503");
+    stubFetch(async () => new Response(JSON.stringify({ hello: 1 })));
+    await expect(loadWordInfo("кошка", signal, "")).rejects.toThrow(
+      "неожиданные данные"
+    );
+    stubFetch(async () => infoReply({ extract: "без названия" }));
+    await expect(loadWordInfo("кошка", signal, "")).rejects.toThrow(
+      "неожиданные данные"
+    );
+  });
+});
+
+describe("таймаут", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("если партнёр не отвечает, запрос завершается ошибкой и отменяется", async () => {
+    vi.useFakeTimers();
+    const fetchMock = stubFetch(() => new Promise<Response>(() => undefined));
+    const pending = loadWords("к", signal, "", 5000);
+    const outcome = expect(pending).rejects.toThrow("не ответил вовремя");
+
+    await vi.advanceTimersByTimeAsync(5000);
+
+    await outcome;
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  test("быстрый ответ не вызывает таймаут", async () => {
+    vi.useFakeTimers();
+    stubFetch(async () => reply(["Кошка"]));
+    const result = await loadWords("к", signal, "", 5000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(result).toEqual(["кошка"]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

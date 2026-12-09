@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
+import { WORDS } from "../src/words.ts";
 import { TITLES } from "./titles.ts";
 
 export const STUB_PREFIX = "/partner-stub";
@@ -16,6 +17,16 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.end(JSON.stringify(body));
+}
+
+const capitalize = (word: string): string =>
+  word.charAt(0).toUpperCase() + word.slice(1);
+
+const KNOWN_TITLES: readonly string[] = [...TITLES, ...WORDS.map(capitalize)];
+
+function findTitle(requested: string): string | undefined {
+  const wanted = requested.toLowerCase();
+  return KNOWN_TITLES.find((title) => title.toLowerCase() === wanted);
 }
 
 function toNumber(value: string | null, fallback: number): number {
@@ -48,11 +59,26 @@ export function createStubHandler() {
     }
     const prefix = (url.searchParams.get("pssearch") ?? "").toLowerCase();
     const limit = toNumber(url.searchParams.get("pslimit"), 10);
+    const requested = url.searchParams.get("titles");
     setTimeout(() => {
       if (mode.status !== 200) {
         sendJson(res, mode.status, {
           error: { code: "stub", info: "Заглушка отвечает ошибкой" },
         });
+        return;
+      }
+      if (requested !== null) {
+        const title = findTitle(requested);
+        const page =
+          title === undefined
+            ? { ns: 0, title: capitalize(requested), missing: true }
+            : {
+                pageid: KNOWN_TITLES.indexOf(title) + 1,
+                ns: 0,
+                title,
+                extract: `«${title}» — статья из заглушки партнёра. Здесь мог бы быть краткий текст из Википедии.`,
+              };
+        sendJson(res, 200, { batchcomplete: true, query: { pages: [page] } });
         return;
       }
       const prefixsearch = TITLES.filter((title) =>

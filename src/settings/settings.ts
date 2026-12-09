@@ -1,35 +1,21 @@
 export type Theme = "light" | "dark";
 
-export const SOURCE_BUILTIN = "builtin";
-export const LETTERS = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
-
 export interface Settings {
   readonly theme: Theme;
-  readonly source: string;
 }
 
-export type SettingsAction =
-  | { readonly type: "setTheme"; readonly theme: Theme }
-  | { readonly type: "setSource"; readonly source: string };
+export type SettingsAction = {
+  readonly type: "setTheme";
+  readonly theme: Theme;
+};
 
 const SETTINGS_KEY = "word_catcher_settings_v1";
-
-const isSource = (value: unknown): value is string =>
-  value === SOURCE_BUILTIN ||
-  (typeof value === "string" && value.length === 1 && LETTERS.includes(value));
 
 export function settingsReducer(
   settings: Settings,
   action: SettingsAction
 ): Settings {
-  switch (action.type) {
-    case "setTheme":
-      return { ...settings, theme: action.theme };
-    case "setSource":
-      return isSource(action.source)
-        ? { ...settings, source: action.source }
-        : settings;
-  }
+  return { ...settings, theme: action.theme };
 }
 
 export function parseSettings(json: unknown): Settings | null {
@@ -37,10 +23,9 @@ export function parseSettings(json: unknown): Settings | null {
   try {
     const data: unknown = JSON.parse(json);
     if (typeof data !== "object" || data === null) return null;
-    const { theme, source } = data as Record<string, unknown>;
+    const { theme } = data as Record<string, unknown>;
     if (theme !== "light" && theme !== "dark") return null;
-    if (!isSource(source)) return null;
-    return { theme, source };
+    return { theme };
   } catch {
     return null;
   }
@@ -60,9 +45,7 @@ export function initSettings(): Settings {
   } catch {
     saved = null;
   }
-  return (
-    parseSettings(saved) ?? { theme: systemTheme(), source: SOURCE_BUILTIN }
-  );
+  return parseSettings(saved) ?? { theme: systemTheme() };
 }
 
 export function saveSettings(settings: Settings): void {

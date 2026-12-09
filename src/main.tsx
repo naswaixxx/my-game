@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router";
 import "./style.css";
 import { App } from "./App.tsx";
 import { Providers } from "./Providers.tsx";
@@ -9,8 +10,10 @@ if (!container) throw new Error("Не найден элемент #root");
 
 createRoot(container).render(
   <StrictMode>
-    <Providers>
-      <App />
-    </Providers>
+    <BrowserRouter>
+      <Providers>
+        <App />
+      </Providers>
+    </BrowserRouter>
   </StrictMode>
 );

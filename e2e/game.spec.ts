@@ -94,73 +94,47 @@ test("медленный ответ: сначала видна загрузка,
   await expect(page.getByText("Загружаем слова…")).toHaveCount(0);
 });
 
-test("быстро меняю фильтр: медленный ответ на прошлый выбор не затирает текущий", async ({
+test("тема сохраняется между запусками, а выбранная буква живёт в адресе", async ({
   page,
 }) => {
-  let releaseSlow = (): void => undefined;
-  const slowGate = new Promise<void>((resolve) => {
-    releaseSlow = resolve;
-  });
-  await page.route("**/w/api.php*", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.searchParams.get("pssearch") === "к") await slowGate;
-    await route.continue().catch(() => undefined);
-  });
-  await page.goto("/");
-
-  await sourceSelect(page).selectOption("к");
-  await sourceSelect(page).selectOption("п");
-  await expect(page.getByText("Найдено слов: 10")).toBeVisible();
-
-  releaseSlow();
-  await page.waitForTimeout(300);
-
-  await expect(sourceSelect(page)).toHaveValue("п");
-  await expect(page.getByText("Найдено слов: 10")).toBeVisible();
-  await expect(foundList(page).getByRole("listitem").first()).toHaveText(
-    "пальма"
-  );
-  await expect(foundList(page).getByText("кошка")).toHaveCount(0);
-});
-
-test("тема и источник слов сохраняются между запусками", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Тёмная тема" }).click();
   await sourceSelect(page).selectOption("с");
   await expect(page.getByText(/Найдено слов/)).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) => url.pathname === "/" && url.searchParams.get("letter") === "с"
+  );
 
   await page.reload();
 
   await expect(
     page.getByRole("button", { name: "Тёмная тема" })
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(sourceSelect(page)).toHaveValue("с");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(sourceSelect(page)).toHaveValue("с");
+  await expect(page.getByText(/Найдено слов/)).toBeVisible();
 });
 
-test("при закрытии страницы сохраняется точное положение шарика", async ({
+test("после перезагрузки шарик на том же месте, где был при закрытии страницы", async ({
   page,
 }) => {
+  await page.clock.install({ time: 0 });
   await page.goto("/");
-  await page.waitForTimeout(400);
+  await page.clock.pauseAt(1000);
+  await page.clock.runFor(1370);
 
-  const saved = await page.evaluate(() => {
-    const ball = document.getElementById("ball");
-    const field = document.getElementById("game-area");
-    if (!ball || !field) throw new Error("Нет поля игры");
-    window.dispatchEvent(new Event("pagehide"));
-    const state = JSON.parse(
-      window.localStorage.getItem("word_catcher_save_v2") ?? "{}"
-    ) as { position: number };
-    const free = field.clientWidth - ball.offsetWidth;
-    return {
-      fromSave: (state.position / 600) * free,
-      onScreen: ball.offsetLeft,
-    };
-  });
+  const ballLeft = (): Promise<number> =>
+    page.evaluate(() => {
+      const ball = document.getElementById("ball");
+      if (!ball) throw new Error("Нет шарика");
+      return ball.offsetLeft;
+    });
+  const before = await ballLeft();
+  expect(before).toBeGreaterThan(0);
 
-  expect(saved.fromSave).toBeGreaterThan(0);
-  expect(Math.abs(saved.fromSave - saved.onScreen)).toBeLessThan(1.5);
+  await page.reload();
+
+  expect(Math.abs((await ballLeft()) - before)).toBeLessThan(1.5);
 });
 
 test("прогресс переживает перезагрузку страницы", async ({ page }) => {

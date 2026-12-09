@@ -1,39 +1,19 @@
-import confetti from "canvas-confetti";
-import { Controls } from "./components/Controls.tsx";
-import { GameField } from "./components/GameField.tsx";
-import { Rules } from "./components/Rules.tsx";
-import { SourcePanel } from "./components/SourcePanel.tsx";
-import { Stats } from "./components/Stats.tsx";
-import { StatusMessage } from "./components/StatusMessage.tsx";
-import { ThemeToggle } from "./components/ThemeToggle.tsx";
-import { WordList } from "./components/WordList.tsx";
-import { useGameEngine } from "./game/useGameEngine.ts";
-import { getLevel } from "./gameLogic.ts";
-import { useOnIncrease } from "./hooks/useOnIncrease.ts";
-import { useGameSelector } from "./store/GameContext.tsx";
-
-function celebrate(): void {
-  confetti({ particleCount: 60, spread: 70, origin: { y: 0.7 } });
-}
+import { Route, Routes } from "react-router";
+import { Layout } from "./components/Layout.tsx";
+import { GamePage } from "./pages/GamePage.tsx";
+import { NotFoundPage } from "./pages/NotFoundPage.tsx";
+import { WordPage } from "./pages/WordPage.tsx";
+import { WordsPage } from "./pages/WordsPage.tsx";
 
 export function App() {
-  const level = useGameSelector((state) => getLevel(state));
-  useGameEngine();
-  useOnIncrease(level, celebrate);
-
   return (
-    <main id="app">
-      <header className="head">
-        <h1>Словоловка</h1>
-        <ThemeToggle />
-      </header>
-      <StatusMessage />
-      <Stats />
-      <GameField />
-      <WordList />
-      <Controls />
-      <SourcePanel />
-      <Rules />
-    </main>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<GamePage />} />
+        <Route path="words" element={<WordsPage />} />
+        <Route path="words/:word" element={<WordPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   );
 }

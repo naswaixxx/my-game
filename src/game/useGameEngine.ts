@@ -28,7 +28,7 @@ function useSaveGame(store: GameStore): void {
   }, [store]);
 }
 
-export function useGameEngine(): void {
+export function useGameEngine(active: boolean): void {
   const store = useGameStore();
   const pool = useLatest(usePool());
   const playing = useGameSelector((state) => state.status === "playing");
@@ -36,6 +36,6 @@ export function useGameEngine(): void {
   useSaveGame(store);
   useAnimationFrame(
     (dt) => store.dispatch({ type: "tick", dt, pool: pool.current }),
-    playing
+    playing && active
   );
 }
