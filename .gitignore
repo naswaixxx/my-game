@@ -5,4 +5,3 @@ dist
 *.local
 playwright-report
 test-results
-dist-stub

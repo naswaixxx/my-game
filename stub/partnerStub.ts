@@ -4,6 +4,8 @@ import { WORDS } from "../src/words.ts";
 import { TITLES } from "./titles.ts";
 
 export const STUB_PREFIX = "/partner-stub";
+export const STUB_PORT = 5197;
+export const STUB_ORIGIN = `http://127.0.0.1:${STUB_PORT}`;
 
 interface Mode {
   delayMs: number;
@@ -96,9 +98,6 @@ export function partnerStub(): Plugin {
   return {
     name: "partner-stub",
     configureServer(server) {
-      server.middlewares.use(handler);
-    },
-    configurePreviewServer(server) {
       server.middlewares.use(handler);
     },
   };

@@ -8,11 +8,10 @@
     "dev:stub": "vite --mode stub",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "preview:stub": "vite build --mode stub --outDir dist-stub && vite preview --mode stub --outDir dist-stub",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "pretest:e2e": "playwright install chromium",
-    "test:e2e": "playwright test",
+    "test:e2e": "npm run build && playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

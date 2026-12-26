@@ -8,7 +8,6 @@ export default tseslint.config(
       ".vs/**",
       "node_modules/**",
       "dist/**",
-      "dist-stub/**",
       "playwright-report/**",
       "test-results/**",
     ],

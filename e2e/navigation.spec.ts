@@ -1,14 +1,17 @@
-import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { CONTROL, expect, test } from "./fixtures.ts";
 
-const CONTROL = "/partner-stub/__control";
+const BASE = "/my-game";
+const at =
+  (path: string, letter?: string) =>
+  (url: URL): boolean =>
+    url.pathname === `${BASE}${path}` &&
+    (letter === undefined || url.searchParams.get("letter") === letter);
 
 const sections = (page: Page) =>
   page.getByRole("navigation", { name: "Разделы" });
 const sourceSelect = (page: Page) =>
   page.getByRole("combobox", { name: "Источник слов" });
-const hasLetter = (letter: string) => (url: URL) =>
-  url.searchParams.get("letter") === letter;
 const dictionary = (page: Page) =>
   page.getByRole("list", { name: "Слова словаря" });
 
@@ -19,24 +22,18 @@ test.beforeEach(async ({ request }) => {
 test("открыл слово из отфильтрованного списка, «Назад» — фильтр на месте, «Вперёд» — то же слово", async ({
   page,
 }) => {
-  await page.goto("/words");
+  await page.goto("words");
   await sourceSelect(page).selectOption("к");
   await expect(page.getByText("Слов в списке: 13")).toBeVisible();
-  await expect(page).toHaveURL(hasLetter("к"));
+  await expect(page).toHaveURL(at("/words", "к"));
 
   await dictionary(page).getByRole("link", { name: "кит" }).click();
   await expect(page.getByRole("heading", { name: "Кит" })).toBeVisible();
-  await expect(page).toHaveURL(
-    (url) =>
-      url.pathname === `/words/${encodeURIComponent("кит")}` &&
-      hasLetter("к")(url)
-  );
+  await expect(page).toHaveURL(at(`/words/${encodeURIComponent("кит")}`, "к"));
 
   await page.goBack();
 
-  await expect(page).toHaveURL(
-    (url) => url.pathname === "/words" && hasLetter("к")(url)
-  );
+  await expect(page).toHaveURL(at("/words", "к"));
   await expect(sourceSelect(page)).toHaveValue("к");
   await expect(page.getByText("Слов в списке: 13")).toBeVisible();
 
@@ -48,28 +45,25 @@ test("открыл слово из отфильтрованного списка
 test("смена фильтра не засоряет историю: один «Назад» уходит с раздела, а не к прошлой букве", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("./");
   await sections(page).getByRole("link", { name: "Словарь" }).click();
-  await expect(page).toHaveURL(/\/words$/);
+  await expect(page).toHaveURL(at("/words"));
 
   await sourceSelect(page).selectOption("к");
   await sourceSelect(page).selectOption("п");
   await sourceSelect(page).selectOption("с");
-  await expect(page).toHaveURL(hasLetter("с"));
+  await expect(page).toHaveURL(at("/words", "с"));
 
   await page.goBack();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(at("/"));
   await expect(page.getByRole("heading", { name: "Словоловка" })).toBeVisible();
 });
 
 test("прямая ссылка на слово в чистой сессии открывает слово, после обновления — тоже", async ({
-  browser,
+  cleanPage: page,
 }) => {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-
-  await page.goto("/words/кошка?letter=к");
+  await page.goto("words/кошка?letter=к");
   await expect(page.getByRole("heading", { name: "Кошка" })).toBeVisible();
   await expect(page.getByText(/статья из заглушки партнёра/)).toBeVisible();
 
@@ -77,29 +71,24 @@ test("прямая ссылка на слово в чистой сессии о�
 
   await expect(page.getByRole("heading", { name: "Кошка" })).toBeVisible();
   await expect(page.getByText(/статья из заглушки партнёра/)).toBeVisible();
-  await context.close();
 });
 
 test("ссылка на результаты с условиями в чистой сессии показывает условия и данные", async ({
-  browser,
+  cleanPage: page,
 }) => {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-
-  await page.goto("/words?letter=к");
+  await page.goto("words?letter=к");
 
   await expect(sourceSelect(page)).toHaveValue("к");
   await expect(page.getByText("Слов в списке: 13")).toBeVisible();
   await expect(
     dictionary(page).getByRole("link", { name: "кошка" })
   ).toBeVisible();
-  await context.close();
 });
 
 test("переходы внутри приложения не перезагружают страницу и не теряют прогресс", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("./");
   await page.evaluate(() => {
     Reflect.set(window, "navigationMarker", "жив");
   });
@@ -115,7 +104,9 @@ test("переходы внутри приложения не перезагру
   await sections(page).getByRole("link", { name: "Словарь" }).click();
   await expect(page.getByRole("heading", { name: "Словарь" })).toBeVisible();
   await dictionary(page).getByRole("link").first().click();
-  await expect(page).toHaveURL(/\/words\/.+/);
+  await expect(page).toHaveURL((url) =>
+    url.pathname.startsWith(`${BASE}/words/`)
+  );
   await sections(page).getByRole("link", { name: "Игра" }).click();
 
   await expect(page.getByRole("heading", { name: "Словоловка" })).toBeVisible();
@@ -133,7 +124,7 @@ test("переходы внутри приложения не перезагру
 });
 
 test("в навигации видно, какой раздел открыт", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   const game = sections(page).getByRole("link", { name: "Игра" });
   const words = sections(page).getByRole("link", { name: "Словарь" });
   await expect(game).toHaveAttribute("aria-current", "page");
@@ -149,7 +140,7 @@ test("ссылка открывается в новой вкладке обыч�
   page,
   context,
 }) => {
-  await page.goto("/words?letter=к");
+  await page.goto("words?letter=к");
   const opened = context.waitForEvent("page");
 
   await dictionary(page)
@@ -159,16 +150,16 @@ test("ссылка открывается в новой вкладке обыч�
   const next = await opened;
   await expect(next.getByRole("heading", { name: "Кошка" })).toBeVisible();
   expect(new URL(next.url()).pathname).toBe(
-    `/words/${encodeURIComponent("кошка")}`
+    `${BASE}/words/${encodeURIComponent("кошка")}`
   );
-  await expect(page).toHaveURL(hasLetter("к"));
+  await expect(page).toHaveURL(at("/words", "к"));
   await expect(page.getByRole("heading", { name: "Словарь" })).toBeVisible();
 });
 
 test("неизвестный адрес: понятное сообщение и путь в рабочий раздел", async ({
   page,
 }) => {
-  await page.goto("/такой/страницы/нет");
+  await page.goto("такой/страницы/нет");
 
   await expect(
     page.getByRole("heading", { name: "Такой страницы нет" })
@@ -177,14 +168,14 @@ test("неизвестный адрес: понятное сообщение и 
     .getByRole("navigation", { name: "Куда дальше" })
     .getByRole("link", { name: "К словарю" })
     .click();
-  await expect(page).toHaveURL(/\/words$/);
+  await expect(page).toHaveURL(at("/words"));
   await expect(page.getByRole("heading", { name: "Словарь" })).toBeVisible();
 });
 
 test("ссылка на удалённое слово: сообщение и путь в рабочий раздел", async ({
   page,
 }) => {
-  await page.goto("/words/несуществует");
+  await page.goto("words/несуществует");
 
   await expect(
     page.getByRole("heading", { name: "Слово не найдено" })
@@ -202,7 +193,7 @@ test("временная ошибка загрузки слова: «Повто�
   request,
 }) => {
   await request.get(`${CONTROL}?status=500`);
-  await page.goto("/words/кошка");
+  await page.goto("words/кошка");
   await expect(page.getByRole("alert")).toContainText("500");
   const address = page.url();
 
@@ -212,4 +203,14 @@ test("временная ошибка загрузки слова: «Повто�
   await expect(page.getByRole("heading", { name: "Кошка" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
   expect(page.url()).toBe(address);
+});
+
+test("в сборке есть 404.html, совпадающий с index.html: на нём держатся прямые ссылки на GitHub Pages", async ({
+  request,
+}) => {
+  const index = await request.get("./");
+  const fallback = await request.get("404.html");
+
+  expect(fallback.ok()).toBe(true);
+  expect(await fallback.text()).toBe(await index.text());
 });

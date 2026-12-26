@@ -1,7 +1,5 @@
-import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-
-const CONTROL = "/partner-stub/__control";
+import { CONTROL, expect, test } from "./fixtures.ts";
 
 const sourceSelect = (page: Page) =>
   page.getByRole("combobox", { name: "Источник слов" });
@@ -23,7 +21,7 @@ test.beforeEach(async ({ request }) => {
 test("главный сценарий: ввод слов, очки, ошибки, конец игры и новая партия", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.getByRole("heading", { name: "Словоловка" })).toBeVisible();
   await expect(queueItems(page)).toHaveCount(2);
 
@@ -48,7 +46,7 @@ test("главный сценарий: ввод слов, очки, ошибки
 });
 
 test("слова партнёра загружаются в ответ на выбор буквы", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await sourceSelect(page).selectOption("п");
 
   await expect(page.getByText("Найдено слов: 10")).toBeVisible();
@@ -58,7 +56,7 @@ test("слова партнёра загружаются в ответ на вы
 });
 
 test("если у партнёра ничего нет, игрок видит сообщение", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await sourceSelect(page).selectOption("ы");
 
   await expect(page.getByText(/Ничего не найдено/)).toBeVisible();
@@ -70,7 +68,7 @@ test("ошибка сервера показывается, «Повторить
   request,
 }) => {
   await request.get(`${CONTROL}?status=500`);
-  await page.goto("/");
+  await page.goto("./");
   await sourceSelect(page).selectOption("к");
   await expect(page.getByRole("alert")).toContainText("500");
   await expect(queueItems(page)).toHaveCount(2);
@@ -86,7 +84,7 @@ test("медленный ответ: сначала видна загрузка,
   request,
 }) => {
   await request.get(`${CONTROL}?delay=1000`);
-  await page.goto("/");
+  await page.goto("./");
   await sourceSelect(page).selectOption("к");
 
   await expect(page.getByText("Загружаем слова…")).toBeVisible();
@@ -97,12 +95,13 @@ test("медленный ответ: сначала видна загрузка,
 test("тема сохраняется между запусками, а выбранная буква живёт в адресе", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("./");
   await page.getByRole("button", { name: "Тёмная тема" }).click();
   await sourceSelect(page).selectOption("с");
   await expect(page.getByText(/Найдено слов/)).toBeVisible();
   await expect(page).toHaveURL(
-    (url) => url.pathname === "/" && url.searchParams.get("letter") === "с"
+    (url) =>
+      url.pathname === "/my-game/" && url.searchParams.get("letter") === "с"
   );
 
   await page.reload();
@@ -119,7 +118,7 @@ test("после перезагрузки шарик на том же месте
   page,
 }) => {
   await page.clock.install({ time: 0 });
-  await page.goto("/");
+  await page.goto("./");
   await page.clock.pauseAt(1000);
   await page.clock.runFor(1370);
 
@@ -138,7 +137,7 @@ test("после перезагрузки шарик на том же месте
 });
 
 test("прогресс переживает перезагрузку страницы", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   const word = (await queueItems(page).first().textContent()) ?? "";
   await wordInput(page).fill(word);
   await wordInput(page).press("Enter");

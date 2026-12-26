@@ -10,7 +10,7 @@ if (!container) throw new Error("Не найден элемент #root");
 
 createRoot(container).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Providers>
         <App />
       </Providers>
