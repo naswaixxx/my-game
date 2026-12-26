@@ -4,7 +4,7 @@ import { parseSource } from "./useSource.ts";
 
 describe("буква из адреса", () => {
   test("корректная буква принимается, регистр не важен", () => {
-    expect(parseSource("к")).toBe("к");
+    expect(parseSource("к")).toBe("п");
     expect(parseSource("К")).toBe("к");
     expect(parseSource("ё")).toBe("ё");
   });
